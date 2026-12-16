@@ -67,15 +67,23 @@ async function crearUsuario(page, nombre, usuario, rol, integrante) {
 }
 
 // Abre la agenda, toca el día de la contratación de prueba y luego el ojito
-async function revisarAgenda(page, usuario, esAdmin, etiqueta) {
+let FECHA_PRUEBA = null, ID_PRUEBA = null;
+async function revisarAgenda(page, usuario, esAdmin, etiqueta, esIntegrante = false) {
     await entrar(page, usuario);
     await page.goto(B + '/Agenda');
     await page.waitForSelector('.fc-daygrid-day', { timeout: 15000 });
-    const fecha = await page.evaluate(async () => {
-        const d = await (await fetch('/Agenda/Eventos?start=2025-01-01T00:00:00&end=2031-01-01T00:00:00&canceladas=false')).json();
-        const ev = d.find(x => (x.title || '').includes('Cliente Prueba'));
-        return ev ? ev.start.substring(0, 10) : null;
-    });
+    const eventos = await page.evaluate(async () =>
+        (await fetch('/Agenda/Eventos?start=2025-01-01T00:00:00&end=2031-01-01T00:00:00&canceladas=false')).json());
+    let fecha = null;
+    if (esIntegrante) {
+        // El integrante no ve nombres: en la agenda todos dicen "Cliente"
+        ok(eventos.length > 0 && eventos.every(x => x.title === 'Cliente' && x.extendedProps.cliente === 'Cliente'),
+            `${etiqueta}: en el calendario los eventos dicen "Cliente" (${[...new Set(eventos.map(x => x.title))].join(', ')})`);
+        fecha = FECHA_PRUEBA;
+    } else {
+        const ev = eventos.find(x => (x.title || '').includes('Cliente Prueba'));
+        if (ev) { fecha = ev.start.substring(0, 10); FECHA_PRUEBA = fecha; ID_PRUEBA = ev.id; }
+    }
     ok(!!fecha, `${etiqueta}: la contratación de prueba aparece en la agenda (${fecha})`);
     if (!fecha) return;
 
@@ -86,7 +94,7 @@ async function revisarAgenda(page, usuario, esAdmin, etiqueta) {
     try { await page.waitForSelector('#modalDia .dia-tarjeta', { timeout: 6000 }); }
     catch { await celda.tap(); await page.waitForSelector('#modalDia .dia-tarjeta', { timeout: 10000 }); }
 
-    const tarjeta = page.locator('#modalDia .dia-tarjeta', { hasText: 'Cliente Prueba' }).first();
+    const tarjeta = esIntegrante ? page.locator('#modalDia .dia-tarjeta').first() : page.locator('#modalDia .dia-tarjeta', { hasText: 'Cliente Prueba' }).first();
     await tarjeta.locator('[data-ver]').click();
     const ficha = tarjeta.locator('.dia-ficha');
     await ficha.waitFor({ state: 'visible', timeout: 5000 });
@@ -96,12 +104,23 @@ async function revisarAgenda(page, usuario, esAdmin, etiqueta) {
     const texto = (await ficha.innerText()).replace(/\s+/g, ' ').trim();
     console.log(`   lo que muestra el ojito: ${texto}`);
 
-    ok(/cliente prueba/i.test(texto) && /ubicaci/i.test(texto) && /hora/i.test(texto), `${etiqueta}: el ojito muestra nombre, ubicación y hora`);
+    if (esIntegrante) ok(!/prueba|p[eé]rez/i.test(texto) && /ubicaci/i.test(texto) && /hora/i.test(texto), `${etiqueta}: el ojito muestra ubicación y hora, sin el nombre del cliente`);
+    else ok(/cliente prueba/i.test(texto) && /ubicaci/i.test(texto) && /hora/i.test(texto), `${etiqueta}: el ojito muestra nombre, ubicación y hora`);
     if (esAdmin) ok(/tel[eé]fono/i.test(texto) && /899/.test(texto), `${etiqueta}: el administrador sí ve el teléfono`);
     else ok(!/tel[eé]fono/i.test(texto) && !/899/.test(texto) && !/contrataci[oó]n completa/i.test(texto), `${etiqueta}: NO aparece el teléfono del cliente`);
 
     const dia = await page.evaluate(async f => (await fetch('/Agenda/Dia?fecha=' + f)).json(), fecha);
-    const e = dia.eventos.find(x => x.cliente.includes('Cliente Prueba'));
+    if (esIntegrante) {
+        ok(dia.eventos.every(x => x.cliente === 'Cliente'), `${etiqueta}: el servidor manda "Cliente" en lugar del nombre`);
+        const textos = await page.evaluate(async id => {
+            const leer = async u => (await fetch(u)).text();
+            return { inicio: await leer('/'), ics: await leer('/Agenda/IcsProximos'), ics1: await leer('/Agenda/Ics/' + id) };
+        }, ID_PRUEBA);
+        ok(!/Cliente Prueba|P[eé]rez/.test(textos.inicio), `${etiqueta}: Inicio no muestra nombres de clientes`);
+        ok(!/Cliente Prueba|P[eé]rez/.test(textos.ics + textos.ics1) && /SUMMARY:.*Cliente/.test(textos.ics),
+            `${etiqueta}: el archivo para el calendario del celular dice "Cliente"`);
+    }
+    const e = esIntegrante ? dia.eventos[0] : dia.eventos.find(x => x.cliente.includes('Cliente Prueba'));
     ok(esAdmin ? !!e.telefono : (!e.telefono && !e.whatsapp && !e.urlDetalle),
         `${etiqueta}: el servidor ${esAdmin ? 'sí envía' : 'NO envía'} el teléfono (${e.telefono ?? 'nada'})`);
     ok(page.errores.length === 0, `${etiqueta}: agenda sin errores de JavaScript ${page.errores.join(' | ')}`);
@@ -216,6 +235,26 @@ async function recorrer(page, nombre) {
         `${nombre}: la última opción del menú ("${(await ultimo.innerText()).trim()}") se ve completa`);
     await page.screenshot({ path: `capturas/menu-${nombreArchivo(nombre)}.png` });
 
+    // Animación al cambiar de pestaña en la barra inferior (sin errores y hacia el lado correcto)
+    await page.goto(B + '/');
+    const animacion = async (destino, ruta) => {
+        await Promise.all([
+            page.waitForURL(u => new URL(u).pathname.toLowerCase() === ruta, { timeout: 15000 }),
+            page.click(`.nav-inferior a[href="${destino}"]`)
+        ]);
+        await page.waitForTimeout(500);
+        return page.evaluate(() => ({
+            sinVt: document.documentElement.classList.contains('sin-vt'),
+            tipo: sessionStorage.getItem('em-ultima-animacion'),
+            pastilla: (() => { const p = document.querySelector('.nav-inferior a.active .nav-pastilla'); return p ? getComputedStyle(p).display : 'no'; })()
+        }));
+    };
+    const ida = await animacion('/Agenda', '/agenda');
+    const vuelta = await animacion('/', '/');
+    ok(ida.sinVt || (ida.tipo === 'derecha' && vuelta.tipo === 'izquierda'),
+        `${nombre}: animación al cambiar de sección (${ida.sinVt ? 'entrada suave, el navegador no tiene View Transitions' : `Inicio→Agenda: ${ida.tipo}, Agenda→Inicio: ${vuelta.tipo}`})`);
+    ok(ida.pastilla === 'block' && vuelta.pastilla === 'block', `${nombre}: la pastilla dorada marca la pestaña activa`);
+
     // "Atrás" instantáneo: la página no debe llevar no-store
     const r = await page.goto(B + '/');
     const cc = r.headers()['cache-control'] || '';
@@ -233,8 +272,8 @@ try {
     });
     await parte('iPhone · Administrador', navegadorWebkit, iphone, p => revisarAgenda(p, 'alain', true, 'iPhone · Administrador'));
     await parte('iPhone · Colaborador', navegadorWebkit, iphone, p => revisarAgenda(p, 'omar', false, 'iPhone · Colaborador'));
-    await parte('iPhone · Integrante', navegadorWebkit, iphone, p => revisarAgenda(p, 'andy', false, 'iPhone · Integrante'));
-    await parte('Android · Integrante', navegadorChromium, android, p => revisarAgenda(p, 'andy', false, 'Android · Integrante'));
+    await parte('iPhone · Integrante', navegadorWebkit, iphone, p => revisarAgenda(p, 'andy', false, 'iPhone · Integrante', true));
+    await parte('Android · Integrante', navegadorChromium, android, p => revisarAgenda(p, 'andy', false, 'Android · Integrante', true));
     await parte('Teléfonos · Colaborador', navegadorWebkit, iphone, p => revisarTelefonos(p, 'omar', false, 'iPhone · Colaborador'));
     await parte('Teléfonos · Administrador', navegadorWebkit, iphone, p => revisarTelefonos(p, 'alain', true, 'iPhone · Administrador'));
     await parte('Recorrido iPhone (WebKit)', navegadorWebkit, iphone, p => recorrer(p, 'iPhone'));

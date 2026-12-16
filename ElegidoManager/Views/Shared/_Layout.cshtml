@@ -32,6 +32,34 @@
     <link href="~/lib/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet" asp-append-version="true" />
     @await RenderSectionAsync("Estilos", required: false)
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <script>
+        // Animación al cambiar de sección: el navegador hace la transición (View Transitions) y aquí
+        // solo se elige hacia dónde se desliza: pestañas de la barra inferior a la izquierda/derecha, "atrás" al regresar.
+        (function () {
+            var h = document.documentElement;
+            if (!('onpagereveal' in window)) { h.classList.add('sin-vt'); return; }
+            function indice(ruta) {
+                ruta = ruta.toLowerCase().replace(/\/index$/, '').replace(/\/$/, '') || '/';
+                return { '/': 0, '/home': 0, '/agenda': 1, '/contrataciones/crear': 2, '/contrataciones': 3, '/deudas': 3 }[ruta];
+            }
+            window.addEventListener('pageswap', function (e) {
+                if (!e.viewTransition) return;
+                try { sessionStorage.setItem('em-desde', String(indice(location.pathname))); } catch (x) { }
+            });
+            window.addEventListener('pagereveal', function (e) {
+                if (!e.viewTransition) return;
+                var desde, tipo = 'avanzar';
+                try { desde = sessionStorage.getItem('em-desde'); sessionStorage.removeItem('em-desde'); } catch (x) { }
+                var nav = performance.getEntriesByType('navigation')[0];
+                var atras = (window.navigation && navigation.activation && navigation.activation.navigationType === 'traverse') || (nav && nav.type === 'back_forward');
+                var a = Number(desde), b = indice(location.pathname);
+                if (atras) tipo = 'atras';
+                else if (desde && desde !== 'undefined' && b !== undefined && a !== b) tipo = b > a ? 'derecha' : 'izquierda';
+                try { e.viewTransition.types.add(tipo); } catch (x) { }
+                try { sessionStorage.setItem('em-ultima-animacion', tipo); } catch (x) { }
+            });
+        })();
+    </script>
 </head>
 <body>
     <div class="app">
@@ -124,16 +152,16 @@
 
     <!-- Barra inferior (solo celular / tablet) -->
     <nav class="nav-inferior @(soloVer ? "nav-inferior-4" : "")" aria-label="Navegación rápida">
-        <a class="@Activo("Home")" asp-controller="Home" asp-action="Index"><i class="bi bi-grid-1x2"></i><span>Inicio</span></a>
-        <a class="@Activo("Agenda")" asp-controller="Agenda" asp-action="Index"><i class="bi bi-calendar3"></i><span>Agenda</span></a>
+        <a class="@Activo("Home")" asp-controller="Home" asp-action="Index"><span class="nav-pastilla" aria-hidden="true"></span><i class="bi bi-grid-1x2"></i><span>Inicio</span></a>
+        <a class="@Activo("Agenda")" asp-controller="Agenda" asp-action="Index"><span class="nav-pastilla" aria-hidden="true"></span><i class="bi bi-calendar3"></i><span>Agenda</span></a>
         @if (!soloVer)
         {
             <a class="nav-inferior-nueva" asp-controller="Contrataciones" asp-action="Crear" aria-label="Nueva contratación"><i class="bi bi-plus-lg"></i></a>
-            <a class="@Activo("Contrataciones")" asp-controller="Contrataciones" asp-action="Index"><i class="bi bi-journal-check"></i><span>Eventos</span></a>
+            <a class="@Activo("Contrataciones")" asp-controller="Contrataciones" asp-action="Index"><span class="nav-pastilla" aria-hidden="true"></span><i class="bi bi-journal-check"></i><span>Eventos</span></a>
         }
         else
         {
-            <a class="@Activo("Deudas")" asp-controller="Deudas" asp-action="Index"><i class="bi bi-wallet2"></i><span>Deudas</span></a>
+            <a class="@Activo("Deudas")" asp-controller="Deudas" asp-action="Index"><span class="nav-pastilla" aria-hidden="true"></span><i class="bi bi-wallet2"></i><span>Deudas</span></a>
         }
         <button type="button" id="btnMenuInferior"><i class="bi bi-list"></i><span>Menú</span></button>
     </nav>

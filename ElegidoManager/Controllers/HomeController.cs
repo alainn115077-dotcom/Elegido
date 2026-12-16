@@ -39,6 +39,7 @@ namespace ElegidoManager.Controllers
                 })
                 .ToListAsync();
             if (!Catalogos.VeTelefonos(User)) proximos.ForEach(e => e.Telefono = string.Empty);
+            if (!Catalogos.VeNombresClientes(User)) proximos.ForEach(e => e.Cliente = Catalogos.ClienteOculto);
 
             var vm = new DashboardViewModel
             {

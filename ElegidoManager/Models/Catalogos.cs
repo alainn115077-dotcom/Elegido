@@ -42,6 +42,9 @@ namespace ElegidoManager.Models
         /// <summary>Roles que tienen el apartado "Deudas" (sus cuentas con el administrador).</summary>
         public const string RolesConDeudas = RolColaborador + "," + RolIntegrante;
         public static bool LigaIntegrante(string? rol) => rol == RolColaborador || rol == RolIntegrante;
+        /// <summary>El nombre de los clientes lo ven el administrador y los colaboradores; los integrantes ven "Cliente".</summary>
+        public static bool VeNombresClientes(System.Security.Claims.ClaimsPrincipal? usuario) => usuario?.Identity?.IsAuthenticated == true && !usuario.IsInRole(RolIntegrante);
+        public const string ClienteOculto = "Cliente";
         /// <summary>El teléfono de los clientes (y sus enlaces de WhatsApp) solo lo ve el administrador.</summary>
         public static bool VeTelefonos(System.Security.Claims.ClaimsPrincipal? usuario) => usuario?.IsInRole(RolAdministrador) == true;
         public static readonly string[] Roles = { RolAdministrador, RolColaborador, RolIntegrante };

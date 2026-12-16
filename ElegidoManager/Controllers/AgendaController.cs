@@ -25,6 +25,10 @@ namespace ElegidoManager.Controllers
         /// <summary>Los integrantes del grupo solo ven fechas, horarios y lugares (sin pagos ni datos del cliente).</summary>
         private bool SoloVer => User.IsInRole(Catalogos.RolIntegrante);
 
+        /// <summary>Los integrantes ven "Cliente" en lugar del nombre del cliente.</summary>
+        private bool VeNombres => Catalogos.VeNombresClientes(User);
+        private string NombreCliente(string? nombre) => VeNombres ? nombre ?? "" : Catalogos.ClienteOculto;
+
         /// <summary>Solo el administrador ve el teléfono del cliente y la ficha completa desde la agenda.</summary>
         private bool EsAdmin => User.IsInRole(Catalogos.RolAdministrador);
 
@@ -63,7 +67,7 @@ namespace ElegidoManager.Controllers
             var resultado = datos.Where(e => e.Inicio < end && e.Fin > start).Select(e => new
             {
                 id = e.ContratacionId,
-                title = e.Cliente,
+                title = NombreCliente(e.Cliente),
                 start = e.HorarioPendiente ? e.Inicio.ToString("yyyy-MM-dd") : e.Inicio.ToString("yyyy-MM-ddTHH:mm:ss"),
                 end = e.HorarioPendiente ? e.Inicio.AddDays(1).ToString("yyyy-MM-dd") : e.Fin.ToString("yyyy-MM-ddTHH:mm:ss"),
                 allDay = e.HorarioPendiente,
@@ -73,7 +77,7 @@ namespace ElegidoManager.Controllers
                     : new[] { "ev-" + e.Estado.ToString().ToLower() },
                 extendedProps = new
                 {
-                    cliente = e.Cliente,
+                    cliente = NombreCliente(e.Cliente),
                     tipo = e.TipoEvento,
                     estado = e.Estado.Nombre(),
                     estadoClase = e.Estado.Clase(),
@@ -93,7 +97,7 @@ namespace ElegidoManager.Controllers
             var e = await _db.Eventos.Include(x => x.Contratacion).ThenInclude(c => c.Cliente)
                 .FirstOrDefaultAsync(x => x.ContratacionId == id);
             if (e == null) return NotFound();
-            var texto = Calendario.Generar(new[] { e }, grupo.Value.Nombre, $"{Request.Scheme}://{Request.Host}/Agenda");
+            var texto = Calendario.Generar(new[] { e }, grupo.Value.Nombre, $"{Request.Scheme}://{Request.Host}/Agenda", ocultarCliente: !VeNombres);
             return File(System.Text.Encoding.UTF8.GetBytes(texto), "text/calendar", $"presentacion-{e.Inicio:yyyy-MM-dd}.ics");
         }
 
@@ -105,7 +109,7 @@ namespace ElegidoManager.Controllers
             var eventos = await _db.Eventos.Include(x => x.Contratacion).ThenInclude(c => c.Cliente)
                 .Where(x => x.Fin >= hoy && x.Contratacion.Estado != EstadoContratacion.Cancelada)
                 .OrderBy(x => x.Inicio).ToListAsync();
-            var texto = Calendario.Generar(eventos, grupo.Value.Nombre, $"{Request.Scheme}://{Request.Host}/Agenda");
+            var texto = Calendario.Generar(eventos, grupo.Value.Nombre, $"{Request.Scheme}://{Request.Host}/Agenda", ocultarCliente: !VeNombres);
             return File(System.Text.Encoding.UTF8.GetBytes(texto), "text/calendar", "presentaciones-elegido.ics");
         }
 
@@ -131,7 +135,8 @@ namespace ElegidoManager.Controllers
                 urlNueva = SoloVer ? null : Url.Action("Crear", "Contrataciones", new { fecha = d.ToString("yyyy-MM-dd") }),
                 eventos = eventos.Select(e => new
                 {
-                    cliente = e.Contratacion.Cliente.NombreCompleto,
+                    cliente = NombreCliente(e.Contratacion.Cliente.NombreCompleto),
+                    nombreOculto = !VeNombres,
                     telefono = EsAdmin ? Formato.Telefono(e.Contratacion.Cliente.Telefono) : null,
                     whatsapp = EsAdmin ? WhatsApp.Enlace(e.Contratacion.Cliente.Telefono) : null,
                     inicio = e.HorarioPendiente ? null : e.Inicio.ToString("h:mm tt", Mx),

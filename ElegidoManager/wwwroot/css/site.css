@@ -1340,7 +1340,6 @@ body::before {
 /* Transición suave entre páginas (Safari 18.2+ y Chrome): la página anterior se queda
    hasta que la nueva está lista, sin parpadeos; las barras fijas no se mueven */
 @view-transition { navigation: auto; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .14s; }
 .topbar { view-transition-name: barra-superior; }
 .nav-inferior { view-transition-name: barra-inferior; }
 .sidebar { view-transition-name: menu-lateral; }
@@ -1379,4 +1378,69 @@ body::before {
 
     /* Desplazamiento nativo y sin "rebote" que arrastre la página de atrás cuando el menú está abierto */
     .nav-lateral, .modal-body, .chat, .bot-chat { overscroll-behavior: contain; }
+}
+
+/* =====================================================================
+   ANIMACIONES FLUIDAS (iPhone, Samsung y cualquier celular)
+   Solo se animan transform y opacity: las hace la tarjeta gráfica y no traban la app.
+   ===================================================================== */
+
+/* 1) Cambio de sección: el contenido sale y el nuevo entra deslizándose.
+      Las barras de arriba y abajo se quedan quietas (solo cambian su texto suavemente). */
+::view-transition-old(root) { animation: em-salir .14s cubic-bezier(.4, 0, 1, 1) both; }
+::view-transition-new(root) { animation: em-entrar .26s cubic-bezier(.2, .8, .2, 1) both; }
+::view-transition-group(barra-superior), ::view-transition-group(barra-inferior) { animation-duration: .22s; }
+::view-transition-group(pastilla-activa) { animation-duration: .32s; animation-timing-function: cubic-bezier(.3, 1.25, .5, 1); }
+
+/* Pestañas de la barra inferior: se desliza hacia el lado de la pestaña tocada */
+html:active-view-transition-type(derecha)::view-transition-old(root) { animation-name: em-salir-izq; }
+html:active-view-transition-type(derecha)::view-transition-new(root) { animation-name: em-entrar-der; }
+html:active-view-transition-type(izquierda)::view-transition-old(root),
+html:active-view-transition-type(atras)::view-transition-old(root) { animation-name: em-salir-der; }
+html:active-view-transition-type(izquierda)::view-transition-new(root),
+html:active-view-transition-type(atras)::view-transition-new(root) { animation-name: em-entrar-izq; }
+
+@keyframes em-salir { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes em-entrar { from { opacity: 0; transform: translateY(14px); } }
+@keyframes em-salir-izq { to { opacity: 0; transform: translateX(-18px); } }
+@keyframes em-salir-der { to { opacity: 0; transform: translateX(18px); } }
+@keyframes em-entrar-der { from { opacity: 0; transform: translateX(24px); } }
+@keyframes em-entrar-izq { from { opacity: 0; transform: translateX(-24px); } }
+@keyframes em-pop { from { transform: scale(.82); } }
+
+/* Celulares sin View Transitions (iOS anterior a 18.2): el contenido entra suavemente al abrir cada sección */
+@media (prefers-reduced-motion: no-preference) {
+    html.sin-vt main.pagina { animation: em-entrar .26s cubic-bezier(.2, .8, .2, 1) backwards; }
+}
+
+/* 2) Barra inferior: una pastilla dorada marca la pestaña activa y se desliza a la nueva */
+.nav-pastilla { display: none; }
+@media (max-width: 991.98px) {
+    .nav-inferior a, .nav-inferior button { position: relative; transition: color .25s ease, transform .16s cubic-bezier(.2, .8, .2, 1); }
+    .nav-inferior a > i, .nav-inferior a > span:not(.nav-pastilla) { position: relative; z-index: 1; }
+    .nav-inferior a.active .nav-pastilla {
+        display: block; position: absolute; top: 3px; left: 50%; width: 54px; height: 30px; margin-left: -27px;
+        border-radius: 15px; background: rgba(201, 165, 76, .17); pointer-events: none;
+        view-transition-name: pastilla-activa;
+    }
+    .nav-inferior a.active > i { animation: em-pop .34s cubic-bezier(.3, 1.6, .5, 1) both; }
+    .nav-inferior a:active, .nav-inferior button:active { transform: scale(.9); transition-duration: .06s; }
+}
+
+/* 3) Respuesta inmediata al tocar: botones, opciones del menú y tarjetas se "hunden" un poco */
+@media (hover: none) {
+    .btn { transition: transform .16s cubic-bezier(.2, .8, .2, 1), background-color .2s, border-color .2s, color .2s, box-shadow .2s; }
+    .btn:active, .btn-icon:active { transform: scale(.96); transition-duration: .06s; }
+    .nav-item-em, .evento-fila, a.stat, .chip-fecha, .tarjeta-integrante, .trabajado, .calc-rapido, .pregunta, .dia-tarjeta {
+        transition: transform .18s cubic-bezier(.2, .8, .2, 1), background-color .2s;
+    }
+    .nav-item-em:active, .evento-fila:active, a.stat:active, .chip-fecha:active, .tarjeta-integrante:active,
+    .trabajado:active, .calc-rapido:active, .pregunta:active { transform: scale(.975); transition-duration: .06s; }
+    .fila-click:active { background-color: rgba(255, 255, 255, .05); }
+}
+
+/* Quien tenga activado "Reducir movimiento" en su celular no ve animaciones */
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(root), ::view-transition-new(root), ::view-transition-group(*) { animation: none !important; }
+    .nav-inferior a.active > i { animation: none; }
 }

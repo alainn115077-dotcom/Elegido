@@ -102,7 +102,7 @@
                             ${e.urlEditar ? `<a href="${e.urlEditar}" class="btn btn-icon" title="Editar"><i class="bi bi-pencil"></i></a>` : ''}
                         </div>
                         <div class="dia-ficha d-none" id="ficha-${i}">
-                            <div><span>Nombre</span><strong>${esc(e.cliente)}</strong></div>
+                            ${e.nombreOculto ? '' : `<div><span>Nombre</span><strong>${esc(e.cliente)}</strong></div>`}
                             ${e.telefono ? `<div><span>Teléfono</span><strong><a href="tel:${esc(e.telefono)}">${esc(e.telefono)}</a> <a href="${e.whatsapp}" target="_blank" rel="noopener" class="text-wa ms-1" title="WhatsApp"><i class="bi bi-whatsapp"></i></a></strong></div>` : ''}
                             <div><span>Ubicación</span><strong>${esc(e.ubicacion)} ${e.mapa ? `<a href="${e.mapa}" target="_blank" rel="noopener" class="enlace-oro ms-1">Mapa</a>` : ''}</strong></div>
                             <div><span>Hora</span><strong>${esc(e.horario)}</strong></div>

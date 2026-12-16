@@ -88,6 +88,9 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => { }));
 }
 
+// iPhone: sin esto Safari no muestra el efecto al tocar (:active) en botones y tarjetas
+document.addEventListener('touchstart', function () { }, { passive: true });
+
 // Navegación más ágil: respuesta visual inmediata y precarga de la página al tocar/pasar el mouse
 (function () {
     const barra = document.createElement('div');

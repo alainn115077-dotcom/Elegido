@@ -23,7 +23,7 @@
     <input type="hidden" name="vista" value="@Model.Vista" />
     <div class="buscador flex-fill">
         <i class="bi bi-search"></i>
-        <input type="search" name="q" value="@Model.Q" class="form-control" placeholder="Cliente, teléfono o dirección" />
+        <input type="search" name="q" value="@Model.Q" class="form-control" placeholder="@(verTel ? "Cliente, teléfono o dirección" : "Cliente o dirección")" />
     </div>
     <input type="date" name="desde" value="@(Model.Desde?.ToString("yyyy-MM-dd"))" class="form-control" title="Desde" />
     <input type="date" name="hasta" value="@(Model.Hasta?.ToString("yyyy-MM-dd"))" class="form-control" title="Hasta" />

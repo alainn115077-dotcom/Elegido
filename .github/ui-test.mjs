@@ -94,9 +94,6 @@ async function revisarAgenda(page, usuario, esAdmin, etiqueta, esIntegrante = fa
     try { await page.waitForSelector('#modalDia .dia-tarjeta', { timeout: 6000 }); }
     catch { await celda.tap(); await page.waitForSelector('#modalDia .dia-tarjeta', { timeout: 10000 }); }
 
-    // La hoja del día no debe subir hasta la barra de la hora del iPhone
-    const hoja = await page.locator('#modalDia .modal-content').boundingBox();
-    ok(hoja && hoja.y >= 8, `${etiqueta}: la ventana del día deja libre la parte de arriba (empieza a ${Math.round(hoja?.y ?? -1)} px)`);
     const tarjeta = esIntegrante ? page.locator('#modalDia .dia-tarjeta').first() : page.locator('#modalDia .dia-tarjeta', { hasText: 'Cliente Prueba' }).first();
     await tarjeta.locator('[data-ver]').click();
     const ficha = tarjeta.locator('.dia-ficha');
@@ -104,6 +101,10 @@ async function revisarAgenda(page, usuario, esAdmin, etiqueta, esIntegrante = fa
     await ficha.scrollIntoViewIfNeeded();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `capturas/agenda-${nombreArchivo(etiqueta)}.png` });
+    // La hoja del día (ya abierta y con la ficha desplegada) no debe subir hasta la barra de la hora del iPhone
+    const hoja = await page.locator('#modalDia .modal-content').boundingBox();
+    const alto = page.viewportSize().height;
+    ok(hoja && hoja.y >= 8 && hoja.y + hoja.height <= alto + 1, `${etiqueta}: la ventana del día deja libre la parte de arriba (de ${Math.round(hoja?.y ?? -1)} a ${Math.round((hoja?.y ?? 0) + (hoja?.height ?? 0))} px de ${alto})`);
     const texto = (await ficha.innerText()).replace(/\s+/g, ' ').trim();
     console.log(`   lo que muestra el ojito: ${texto}`);
 
@@ -242,6 +243,11 @@ async function recorrer(page, nombre) {
     await page.goto(B + '/');
     const animacion = async (destino, ruta) => {
         await page.waitForTimeout(1500); // tiempo para que el service worker traiga las pestañas
+        const diag = await page.evaluate(async () => ({
+            sw: 'serviceWorker' in navigator, control: !!navigator.serviceWorker?.controller,
+            caches: await Promise.all((await caches.keys()).map(async k => k + ':' + (await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname).join('|')))
+        })).catch(err => ({ error: String(err) }));
+        console.log(`   ${nombre} antes de tocar ${destino}: ${JSON.stringify(diag)}`);
         const t0 = Date.now();
         const [resp] = await Promise.all([
             page.waitForResponse(r => r.request().isNavigationRequest() && new URL(r.url()).pathname.toLowerCase() === ruta, { timeout: 15000 }),

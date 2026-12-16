@@ -1250,9 +1250,12 @@ html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
         display: flex; align-items: flex-end;
     }
     .modal-dialog-scrollable { height: 100%; }
-    .modal-content {
-        width: 100%; max-height: 92dvh; border-radius: 22px 22px 0 0; border-bottom: 0;
+    .modal-content, .modal-dialog-scrollable .modal-content {
+        width: 100%; border-radius: 22px 22px 0 0; border-bottom: 0;
         padding-bottom: env(safe-area-inset-bottom);
+        /* La hoja nunca sube más allá de la barra de la hora / Dynamic Island del iPhone */
+        max-height: calc(100vh - env(safe-area-inset-top, 0px) - 12px);
+        max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 12px);
     }
     .modal-content::before {
         content: ""; display: block; width: 38px; height: 5px; border-radius: 3px;
@@ -1387,10 +1390,10 @@ body::before {
 
 /* 1) Cambio de sección: el contenido sale y el nuevo entra deslizándose.
       Las barras de arriba y abajo se quedan quietas (solo cambian su texto suavemente). */
-::view-transition-old(root) { animation: em-salir .14s cubic-bezier(.4, 0, 1, 1) both; }
-::view-transition-new(root) { animation: em-entrar .26s cubic-bezier(.2, .8, .2, 1) both; }
-::view-transition-group(barra-superior), ::view-transition-group(barra-inferior) { animation-duration: .22s; }
-::view-transition-group(pastilla-activa) { animation-duration: .32s; animation-timing-function: cubic-bezier(.3, 1.25, .5, 1); }
+::view-transition-old(root) { animation: em-salir .1s cubic-bezier(.4, 0, 1, 1) both; }
+::view-transition-new(root) { animation: em-entrar .2s cubic-bezier(.2, .8, .2, 1) both; }
+::view-transition-group(barra-superior), ::view-transition-group(barra-inferior) { animation-duration: .16s; }
+::view-transition-group(pastilla-activa) { animation-duration: .26s; animation-timing-function: cubic-bezier(.3, 1.25, .5, 1); }
 
 /* Pestañas de la barra inferior: se desliza hacia el lado de la pestaña tocada */
 html:active-view-transition-type(derecha)::view-transition-old(root) { animation-name: em-salir-izq; }
@@ -1407,10 +1410,11 @@ html:active-view-transition-type(atras)::view-transition-new(root) { animation-n
 @keyframes em-entrar-der { from { opacity: 0; transform: translateX(24px); } }
 @keyframes em-entrar-izq { from { opacity: 0; transform: translateX(-24px); } }
 @keyframes em-pop { from { transform: scale(.82); } }
+@keyframes em-pastilla { from { opacity: 0; transform: scale(.55, .8); } }
 
 /* Celulares sin View Transitions (iOS anterior a 18.2): el contenido entra suavemente al abrir cada sección */
 @media (prefers-reduced-motion: no-preference) {
-    html.sin-vt main.pagina { animation: em-entrar .26s cubic-bezier(.2, .8, .2, 1) backwards; }
+    html.sin-vt main.pagina { animation: em-entrar .2s cubic-bezier(.2, .8, .2, 1) backwards; }
 }
 
 /* 2) Barra inferior: una pastilla dorada marca la pestaña activa y se desliza a la nueva */
@@ -1423,7 +1427,8 @@ html:active-view-transition-type(atras)::view-transition-new(root) { animation-n
         border-radius: 15px; background: rgba(201, 165, 76, .17); pointer-events: none;
         view-transition-name: pastilla-activa;
     }
-    .nav-inferior a.active > i { animation: em-pop .34s cubic-bezier(.3, 1.6, .5, 1) both; }
+    .nav-inferior a.tocada > i { animation: em-pop .3s cubic-bezier(.3, 1.6, .5, 1) both; }
+    .nav-inferior a.tocada .nav-pastilla { animation: em-pastilla .26s cubic-bezier(.3, 1.4, .5, 1) both; }
     .nav-inferior a:active, .nav-inferior button:active { transform: scale(.9); transition-duration: .06s; }
 }
 
@@ -1442,5 +1447,5 @@ html:active-view-transition-type(atras)::view-transition-new(root) { animation-n
 /* Quien tenga activado "Reducir movimiento" en su celular no ve animaciones */
 @media (prefers-reduced-motion: reduce) {
     ::view-transition-old(root), ::view-transition-new(root), ::view-transition-group(*) { animation: none !important; }
-    .nav-inferior a.active > i { animation: none; }
+    .nav-inferior a.tocada > i, .nav-inferior a.tocada .nav-pastilla { animation: none; }
 }

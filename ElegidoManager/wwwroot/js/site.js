@@ -116,6 +116,31 @@ document.addEventListener('touchstart', function () { }, { passive: true });
     }
 
     const cargando = () => { barra.classList.remove('activa'); void barra.offsetWidth; barra.classList.add('activa'); };
+
+    // Pestañas al instante: el service worker trae por adelantado las páginas de la barra inferior,
+    // así al tocarlas se abren sin esperar al servidor (las copias duran un minuto y se borran al guardar algo)
+    const sw = () => navigator.serviceWorker && navigator.serviceWorker.controller;
+    const precargar = (urls) => { const c = sw(); if (c && urls.length) c.postMessage({ tipo: 'precargar', urls }); };
+    const nav = document.querySelector('.nav-inferior');
+    const pestanas = () => nav ? [...nav.querySelectorAll('a[href]')].filter(a => !a.classList.contains('active') && valido(a)).map(a => a.href) : [];
+    const precargarPestanas = () => setTimeout(() => precargar(pestanas()), 400);
+    if (document.readyState === 'complete') precargarPestanas(); else window.addEventListener('load', precargarPestanas);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') precargarPestanas(); });
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', precargarPestanas);
+    // Opciones del menú: se piden en cuanto el dedo toca, antes de soltar
+    document.addEventListener('touchstart', e => {
+        const a = e.target.closest('.nav-lateral a, .nav-inferior a');
+        if (valido(a)) precargar([a.href]);
+    }, { passive: true });
+
+    // Al tocar una pestaña se marca en ese instante (sin esperar a que cargue la página)
+    const activaOriginal = nav && nav.querySelector('a.active');
+    if (nav) nav.addEventListener('click', e => {
+        const a = e.target.closest('a');
+        if (!valido(a) || e.defaultPrevented || a.classList.contains('nav-inferior-nueva')) return;
+        nav.querySelectorAll('a.active').forEach(x => x.classList.remove('active', 'tocada'));
+        a.classList.add('active', 'tocada');
+    });
     document.addEventListener('click', e => {
         const a = e.target.closest('a');
         if (valido(a) && !e.defaultPrevented && !e.metaKey && !e.ctrlKey) {
@@ -130,12 +155,21 @@ document.addEventListener('touchstart', function () { }, { passive: true });
     const MARCA = 'em-cambio';
     const cargadaEn = Date.now();
     document.addEventListener('submit', e => {
-        if ((e.target.method || '').toLowerCase() === 'post') { try { sessionStorage.setItem(MARCA, String(Date.now())); } catch { } }
+        if ((e.target.method || '').toLowerCase() === 'post') {
+            try { sessionStorage.setItem(MARCA, String(Date.now())); } catch { }
+            const c = sw(); if (c) c.postMessage({ tipo: 'olvidar' }); // se guardó algo: nada de copias viejas
+        }
     }, true);
     window.addEventListener('pageshow', e => {
         barra.classList.remove('activa');
         document.body.classList.remove('menu-abierto');
         if (!e.persisted) return;
+        // Al regresar con "atrás", la pestaña marcada vuelve a ser la de esta página
+        if (nav) {
+            nav.querySelectorAll('a.active, a.tocada').forEach(x => x.classList.remove('active', 'tocada'));
+            if (activaOriginal) activaOriginal.classList.add('active');
+        }
+        precargarPestanas();
         let ultimo = 0;
         try { ultimo = Number(sessionStorage.getItem(MARCA)) || 0; } catch { }
         if (ultimo > cargadaEn || Date.now() - cargadaEn > 10 * 60 * 1000) location.reload();

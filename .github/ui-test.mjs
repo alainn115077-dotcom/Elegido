@@ -94,6 +94,9 @@ async function revisarAgenda(page, usuario, esAdmin, etiqueta, esIntegrante = fa
     try { await page.waitForSelector('#modalDia .dia-tarjeta', { timeout: 6000 }); }
     catch { await celda.tap(); await page.waitForSelector('#modalDia .dia-tarjeta', { timeout: 10000 }); }
 
+    // La hoja del día no debe subir hasta la barra de la hora del iPhone
+    const hoja = await page.locator('#modalDia .modal-content').boundingBox();
+    ok(hoja && hoja.y >= 8, `${etiqueta}: la ventana del día deja libre la parte de arriba (empieza a ${Math.round(hoja?.y ?? -1)} px)`);
     const tarjeta = esIntegrante ? page.locator('#modalDia .dia-tarjeta').first() : page.locator('#modalDia .dia-tarjeta', { hasText: 'Cliente Prueba' }).first();
     await tarjeta.locator('[data-ver]').click();
     const ficha = tarjeta.locator('.dia-ficha');
@@ -238,22 +241,28 @@ async function recorrer(page, nombre) {
     // Animación al cambiar de pestaña en la barra inferior (sin errores y hacia el lado correcto)
     await page.goto(B + '/');
     const animacion = async (destino, ruta) => {
-        await Promise.all([
-            page.waitForURL(u => new URL(u).pathname.toLowerCase() === ruta, { timeout: 15000 }),
+        await page.waitForTimeout(1500); // tiempo para que el service worker traiga las pestañas
+        const t0 = Date.now();
+        const [resp] = await Promise.all([
+            page.waitForResponse(r => r.request().isNavigationRequest() && new URL(r.url()).pathname.toLowerCase() === ruta, { timeout: 15000 }),
             page.click(`.nav-inferior a[href="${destino}"]`)
         ]);
+        await page.waitForURL(u => new URL(u).pathname.toLowerCase() === ruta, { timeout: 15000 });
+        await page.waitForLoadState('load');
+        const ms = Date.now() - t0;
         await page.waitForTimeout(500);
         return page.evaluate(() => ({
             sinVt: document.documentElement.classList.contains('sin-vt'),
             tipo: sessionStorage.getItem('em-ultima-animacion'),
             pastilla: (() => { const p = document.querySelector('.nav-inferior a.active .nav-pastilla'); return p ? getComputedStyle(p).display : 'no'; })()
-        }));
+        })).then(r => ({ ...r, ms, adelantada: !!resp.headers()['x-em-precarga'] }));
     };
     const ida = await animacion('/Agenda', '/agenda');
     const vuelta = await animacion('/', '/');
     ok(ida.sinVt || (ida.tipo === 'derecha' && vuelta.tipo === 'izquierda'),
         `${nombre}: animación al cambiar de sección (${ida.sinVt ? 'entrada suave, el navegador no tiene View Transitions' : `Inicio→Agenda: ${ida.tipo}, Agenda→Inicio: ${vuelta.tipo}`})`);
     ok(ida.pastilla === 'block' && vuelta.pastilla === 'block', `${nombre}: la pastilla dorada marca la pestaña activa`);
+    ok(ida.adelantada && vuelta.adelantada, `${nombre}: las pestañas abren sin esperar al servidor (ya estaban traídas: ${ida.adelantada}/${vuelta.adelantada}; Agenda en ${ida.ms} ms, Inicio en ${vuelta.ms} ms)`);
 
     // "Atrás" instantáneo: la página no debe llevar no-store
     const r = await page.goto(B + '/');

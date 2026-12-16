@@ -18,8 +18,12 @@ namespace ElegidoManager.Controllers
             if (!string.IsNullOrWhiteSpace(q))
             {
                 var t = q.Trim().ToLower();
-                var porTelefono = Catalogos.VeTelefonos(User); // solo el administrador busca por teléfono
-                consulta = consulta.Where(c => c.NombreCompleto.ToLower().Contains(t) || (porTelefono && (c.Telefono ?? "").Contains(t)) || (c.Ciudad ?? "").ToLower().Contains(t));
+                // Solo el administrador busca por teléfono; se ignoran espacios y guiones (899123 encuentra "899 123 4567")
+                var digitos = Formato.SoloDigitos(t);
+                var porTelefono = Catalogos.VeTelefonos(User) && digitos.Length >= 3;
+                consulta = consulta.Where(c => c.NombreCompleto.ToLower().Contains(t)
+                    || (porTelefono && (c.Telefono ?? "").Replace(" ", "").Replace("-", "").Contains(digitos))
+                    || (c.Ciudad ?? "").ToLower().Contains(t));
             }
 
             var lista = await consulta

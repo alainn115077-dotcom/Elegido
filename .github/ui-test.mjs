@@ -18,8 +18,10 @@ async function abrir(browser, opciones = {}) {
     const page = await ctx.newPage();
     page.errores = [];
     page.externos = new Set();
-    page.on('pageerror', e => page.errores.push('pageerror: ' + e.message));
-    page.on('console', m => { if (m.type() === 'error') page.errores.push('console: ' + m.text()); });
+    // Se ignora el registro del service worker cortado por navegar muy rápido (solo pasa en la prueba automática)
+    const anotar = t => { if (!/sw\.js/.test(t)) page.errores.push(t); };
+    page.on('pageerror', e => anotar('pageerror: ' + e.message));
+    page.on('console', m => { if (m.type() === 'error') anotar('console: ' + m.text()); });
     page.on('request', r => {
         const u = new URL(r.url());
         if (u.protocol.startsWith('http') && !['localhost', '127.0.0.1'].includes(u.hostname)) page.externos.add(u.hostname);

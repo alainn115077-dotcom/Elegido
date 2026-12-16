@@ -48,9 +48,11 @@ namespace ElegidoManager.Controllers
             if (!string.IsNullOrWhiteSpace(q))
             {
                 var t = q.Trim().ToLower();
-                var porTelefono = Catalogos.VeTelefonos(User); // solo el administrador busca por teléfono
+                // Solo el administrador busca por teléfono; se ignoran espacios y guiones
+                var digitos = Formato.SoloDigitos(t);
+                var porTelefono = Catalogos.VeTelefonos(User) && digitos.Length >= 3;
                 consulta = consulta.Where(e => e.Contratacion.Cliente.NombreCompleto.ToLower().Contains(t)
-                                               || (porTelefono && (e.Contratacion.Cliente.Telefono ?? "").Contains(t))
+                                               || (porTelefono && (e.Contratacion.Cliente.Telefono ?? "").Replace(" ", "").Replace("-", "").Contains(digitos))
                                                || (e.Direccion ?? "").ToLower().Contains(t)
                                                || (e.Ciudad ?? "").ToLower().Contains(t));
             }

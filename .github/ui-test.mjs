@@ -136,15 +136,19 @@ async function revisarTelefonos(page, usuario, esAdmin, etiqueta) {
     }
 
     const rutas = ['/', '/Clientes', '/Clientes?q=899123', `/Clientes/Detalle/${cid}`, `/Clientes/Editar/${cid}`,
-        '/Contrataciones?vista=todas', '/Contrataciones?vista=todas&q=8991234567', `/Contrataciones/Detalle/${id}`,
+        '/Contrataciones?vista=todas', '/Contrataciones?vista=todas&q=899123', `/Contrataciones/Detalle/${id}`,
         `/Contrataciones/Editar/${id}`, '/Contrataciones/Crear', '/Contrataciones/Exportar',
         '/Consultas/Responder?clave=proxima', '/Consultas/Responder?clave=clientes-deben', '/Consultas/Responder?clave=pendientes-confirmar',
         '/Solicitudes', `/Agenda/Dia?fecha=${fecha}`];
     const con = [];
     for (const ruta of rutas) {
-        const { bien, texto } = await leer(ruta);
+        const { bien, texto: crudo } = await leer(ruta);
         if (!bien) { ok(false, `${etiqueta}: ${ruta} no abrió`); continue; }
+        // Se ignoran el ejemplo del campo ("899 123 4567") y el texto que uno mismo escribió en el buscador
+        const texto = crudo.replace(/placeholder="[^"]*"/g, '').replace(/<input[^>]*name="q"[^>]*>/g, '');
         if (TEL.test(texto) || texto.includes('wa.me/')) con.push(ruta);
+        if (ruta.includes('q=899123'))
+            ok(texto.includes('Cliente Prueba') === esAdmin, `${etiqueta}: buscar por teléfono en ${ruta.split('?')[0]} ${esAdmin ? 'encuentra' : 'no encuentra'} al cliente`);
     }
     if (esAdmin) {
         const deben = ['/Clientes', `/Clientes/Detalle/${cid}`, `/Contrataciones/Detalle/${id}`, '/Contrataciones/Exportar',

@@ -24,6 +24,7 @@ namespace ElegidoManager.Controllers
         {
             try
             {
+                _consultas.VerTelefonos = Models.Catalogos.VeTelefonos(User);
                 var respuesta = await _consultas.ResponderAsync(clave, fecha, mes, Url);
                 return Json(respuesta);
             }

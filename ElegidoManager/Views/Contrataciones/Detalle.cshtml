@@ -70,7 +70,7 @@
             <div class="tarjeta-cabecera"><h2><i class="bi bi-info-circle"></i> Datos de la contratación</h2></div>
             <div class="grid-datos">
                 <div><span>Cliente</span><a asp-controller="Clientes" asp-action="Detalle" asp-route-id="@c.ClienteId">@c.Cliente.NombreCompleto</a></div>
-                <div><span>Teléfono</span><strong>@Formato.Telefono(c.Cliente.Telefono)</strong></div>
+                @if (Catalogos.VeTelefonos(User)) { <div><span>Teléfono</span><strong>@Formato.Telefono(c.Cliente.Telefono)</strong></div> }
                 @if (ev != null)
                 {
                     <div><span>Fecha</span><strong>@ev.Inicio.ToString("dddd d 'de' MMMM yyyy", mx)</strong></div>
@@ -167,7 +167,9 @@
     </div>
 
     <div class="col-xl-4 d-flex flex-column gap-4">
-        <!-- WhatsApp -->
+        <!-- WhatsApp (solo el administrador: lleva el teléfono del cliente) -->
+        @if (Model.Plantillas.Count > 0)
+        {
         <section class="tarjeta aparecer">
             <div class="tarjeta-cabecera"><h2><i class="bi bi-whatsapp text-wa"></i> WhatsApp</h2></div>
             <div class="d-grid gap-2">
@@ -180,6 +182,7 @@
                 }
             </div>
         </section>
+        }
 
         <!-- Documentos -->
         <section class="tarjeta aparecer">

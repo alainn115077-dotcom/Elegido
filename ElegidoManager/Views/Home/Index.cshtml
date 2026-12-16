@@ -72,7 +72,7 @@ else
                 {
                     <a asp-controller="Contrataciones" asp-action="Detalle" asp-route-id="@proxima.ContratacionId" class="btn btn-oro"><i class="bi bi-eye"></i> Ver detalle</a>
                     <a asp-controller="Contrataciones" asp-action="Editar" asp-route-id="@proxima.ContratacionId" class="btn btn-ghost"><i class="bi bi-pencil"></i> Editar</a>
-                    <a href="@WhatsApp.Enlace(proxima.Telefono)" target="_blank" rel="noopener" class="btn btn-ghost"><i class="bi bi-whatsapp text-wa"></i> WhatsApp</a>
+                    @if (Catalogos.VeTelefonos(User)) { <a href="@WhatsApp.Enlace(proxima.Telefono)" target="_blank" rel="noopener" class="btn btn-ghost"><i class="bi bi-whatsapp text-wa"></i> WhatsApp</a> }
                 }
                 @if (!proxima.LugarPendiente)
                 {

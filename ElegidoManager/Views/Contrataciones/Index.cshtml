@@ -5,6 +5,7 @@
     ViewData["Title"] = "Contrataciones";
     ViewData["Subtitulo"] = $"{Model.Items.Count} resultado(s)";
     string Tab(string v) => Model.Vista == v ? "activo" : "";
+    var verTel = Catalogos.VeTelefonos(User);
 }
 <div class="barra-herramientas">
     <div class="segmentado">
@@ -58,7 +59,7 @@
                             <td class="text-end">@e.Precio.ToString("C0", mx)</td>
                             <td class="text-end @(e.Saldo > 0 && e.Estado != EstadoContratacion.Cancelada ? "text-amarillo" : "text-secundario")">@(e.Estado == EstadoContratacion.Cancelada ? "—" : e.Saldo.ToString("C0", mx))</td>
                             <td class="text-end text-nowrap">
-                                <a href="@WhatsApp.Enlace(e.Telefono)" target="_blank" rel="noopener" class="btn btn-icon btn-wa-sutil" title="WhatsApp"><i class="bi bi-whatsapp"></i></a>
+                                @if (verTel) { <a href="@WhatsApp.Enlace(e.Telefono)" target="_blank" rel="noopener" class="btn btn-icon btn-wa-sutil" title="WhatsApp"><i class="bi bi-whatsapp"></i></a> }
                                 <form asp-action="Eliminar" asp-route-id="@e.ContratacionId" method="post" class="d-inline"
                                       data-confirmar="¿Borrar DEFINITIVAMENTE la contratación de @(e.Cliente) del @e.Inicio.ToString("d 'de' MMMM", mx)? Se eliminan también sus pagos y documentos.">
                                     <button class="btn btn-icon btn-borrar" title="Borrar definitivamente"><i class="bi bi-trash"></i></button>

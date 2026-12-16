@@ -7,6 +7,7 @@
     var activas = historial.Where(c => c.Estado != EstadoContratacion.Cancelada).ToList();
     var totalContratado = activas.Sum(c => c.PrecioAcordado);
     var totalPagado = activas.Sum(c => c.TotalPagado);
+    var verTel = Catalogos.VeTelefonos(User);
 }
 <div class="row g-4">
     <div class="col-lg-4">
@@ -17,7 +18,7 @@
                 <p class="text-secundario">@Model.Ciudad</p>
             </div>
             <dl class="datos">
-                <dt>Teléfono</dt><dd>@Formato.Telefono(Model.Telefono)</dd>
+                @if (verTel) { <dt>Teléfono</dt><dd>@Formato.Telefono(Model.Telefono)</dd> }
                 @if (!string.IsNullOrEmpty(Model.Correo)) { <dt>Correo</dt><dd>@Model.Correo</dd> }
                 <dt>Contrataciones</dt><dd>@activas.Count</dd>
                 <dt>Total contratado</dt><dd>@totalContratado.ToString("C", mx)</dd>
@@ -27,7 +28,7 @@
             @if (!string.IsNullOrEmpty(Model.Notas)) { <p class="nota">@Model.Notas</p> }
             <div class="d-grid gap-2 mt-3">
                 <a asp-controller="Contrataciones" asp-action="Crear" asp-route-clienteId="@Model.Id" class="btn btn-oro"><i class="bi bi-plus-lg"></i> Nueva contratación</a>
-                <a href="@WhatsApp.Enlace(Model.Telefono)" target="_blank" rel="noopener" class="btn btn-wa"><i class="bi bi-whatsapp"></i> Abrir WhatsApp</a>
+                @if (verTel) { <a href="@WhatsApp.Enlace(Model.Telefono)" target="_blank" rel="noopener" class="btn btn-wa"><i class="bi bi-whatsapp"></i> Abrir WhatsApp</a> }
                 <div class="d-flex gap-2">
                     <a asp-action="Editar" asp-route-id="@Model.Id" class="btn btn-ghost flex-fill"><i class="bi bi-pencil"></i> Editar</a>
                     <form asp-action="Eliminar" asp-route-id="@Model.Id" method="post" class="flex-fill"

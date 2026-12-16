@@ -48,8 +48,9 @@ namespace ElegidoManager.Controllers
             if (!string.IsNullOrWhiteSpace(q))
             {
                 var t = q.Trim().ToLower();
+                var porTelefono = Catalogos.VeTelefonos(User); // solo el administrador busca por teléfono
                 consulta = consulta.Where(e => e.Contratacion.Cliente.NombreCompleto.ToLower().Contains(t)
-                                               || (e.Contratacion.Cliente.Telefono ?? "").Contains(t)
+                                               || (porTelefono && (e.Contratacion.Cliente.Telefono ?? "").Contains(t))
                                                || (e.Direccion ?? "").ToLower().Contains(t)
                                                || (e.Ciudad ?? "").ToLower().Contains(t));
             }
@@ -84,6 +85,7 @@ namespace ElegidoManager.Controllers
                     Pagado = e.Contratacion.Pagos.Sum(p => p.Monto)
                 }).ToListAsync()
             };
+            if (!Catalogos.VeTelefonos(User)) vm.Items.ForEach(e => e.Telefono = string.Empty);
             return View(vm);
         }
 
@@ -103,7 +105,7 @@ namespace ElegidoManager.Controllers
             var vm = new ContratacionDetalleViewModel
             {
                 Contratacion = c,
-                Plantillas = WhatsApp.Plantillas(c, _grupo),
+                Plantillas = Catalogos.VeTelefonos(User) ? WhatsApp.Plantillas(c, _grupo) : new(),
                 Documentos = await _db.Documentos.Where(d => d.ContratacionId == id && d.Tipo == TipoDocumento.Contrato)
                     .OrderByDescending(d => d.FechaGeneracion)
                     .Select(d => new DocumentoFila
@@ -202,7 +204,7 @@ namespace ElegidoManager.Controllers
                 ClienteId = c.ClienteId,
                 NuevoCliente = false,
                 ClienteNombre = c.Cliente.NombreCompleto,
-                ClienteTelefono = Formato.Telefono(c.Cliente.Telefono),
+                ClienteTelefono = Catalogos.VeTelefonos(User) ? Formato.Telefono(c.Cliente.Telefono) : null,
                 Anticipo = anticipo > 0 ? anticipo : null,
                 OtrosPagos = c.TotalPagado - anticipo,
                 Estado = c.Estado,
@@ -257,7 +259,7 @@ namespace ElegidoManager.Controllers
 
             // Datos del cliente (se corrigen directamente en su registro)
             c.Cliente.NombreCompleto = vm.ClienteNombre!.Trim();
-            c.Cliente.Telefono = Formato.Telefono(vm.ClienteTelefono);
+            if (Catalogos.VeTelefonos(User)) c.Cliente.Telefono = Formato.Telefono(vm.ClienteTelefono);
 
             // Anticipo editable
             if (nuevoAnticipo > 0)
@@ -394,9 +396,11 @@ namespace ElegidoManager.Controllers
             {
                 if (string.IsNullOrWhiteSpace(vm.ClienteNombre))
                     ModelState.AddModelError(nameof(vm.ClienteNombre), "Escribe el nombre del cliente.");
-                if (string.IsNullOrWhiteSpace(vm.ClienteTelefono))
+                // El colaborador no ve ni cambia el teléfono: se conserva el que ya tiene
+                var cambiaTelefono = Catalogos.VeTelefonos(User);
+                if (cambiaTelefono && string.IsNullOrWhiteSpace(vm.ClienteTelefono))
                     ModelState.AddModelError(nameof(vm.ClienteTelefono), "Escribe el teléfono del cliente.");
-                else
+                else if (cambiaTelefono)
                 {
                     var digitos = Formato.SoloDigitos(vm.ClienteTelefono);
                     var duplicado = await _db.Clientes.AnyAsync(x => x.Id != vm.ClienteId && x.Telefono.Replace(" ", "").Replace("-", "") == digitos);
@@ -486,9 +490,10 @@ namespace ElegidoManager.Controllers
                 }).ToListAsync();
 
             static string C(string? v) => "\"" + (v ?? "").Replace("\"", "\"\"") + "\"";
+            var verTel = Catalogos.VeTelefonos(User); // la columna de teléfono solo va en el archivo del administrador
             var inv = CultureInfo.InvariantCulture;
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine("Fecha,Hora inicio,Hora fin,Cliente,Teléfono,Lugar,Estado,Precio,Pagado,Saldo");
+            sb.AppendLine(verTel ? "Fecha,Hora inicio,Hora fin,Cliente,Teléfono,Lugar,Estado,Precio,Pagado,Saldo" : "Fecha,Hora inicio,Hora fin,Cliente,Lugar,Estado,Precio,Pagado,Saldo");
             foreach (var f in filas)
             {
                 var lugar = string.Join(", ", new[] { f.Lugar, f.Direccion, f.Ciudad }.Where(x => !string.IsNullOrWhiteSpace(x)));
@@ -496,7 +501,7 @@ namespace ElegidoManager.Controllers
                     f.Inicio.ToString("yyyy-MM-dd", inv),
                     f.HorarioPendiente ? "Pendiente" : f.Inicio.ToString("h:mm tt", Mx),
                     f.HorarioPendiente ? "" : f.Fin.ToString("h:mm tt", Mx),
-                    C(f.Cliente), C(f.Telefono), C(lugar.Length == 0 ? "Pendiente" : lugar),
+                    verTel ? C(f.Cliente) + "," + C(f.Telefono) : C(f.Cliente), C(lugar.Length == 0 ? "Pendiente" : lugar),
                     f.Estado.Nombre(),
                     f.Precio.ToString("0.00", inv), f.Pagado.ToString("0.00", inv), (f.Precio - f.Pagado).ToString("0.00", inv)));
             }
@@ -536,8 +541,9 @@ namespace ElegidoManager.Controllers
 
         private async Task CargarListasAsync(ContratacionFormViewModel vm)
         {
+            var verTel = Catalogos.VeTelefonos(User);
             vm.Clientes = await _db.Clientes.OrderBy(c => c.NombreCompleto)
-                .Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.NombreCompleto + " · " + c.Telefono })
+                .Select(c => new SelectListItem { Value = c.Id.ToString(), Text = verTel ? c.NombreCompleto + " · " + c.Telefono : c.NombreCompleto + (c.Ciudad != null && c.Ciudad != "" ? " · " + c.Ciudad : "") })
                 .ToListAsync();
         }
     }

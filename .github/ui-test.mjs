@@ -105,6 +105,60 @@ async function revisarAgenda(page, usuario, esAdmin, etiqueta) {
     ok(page.errores.length === 0, `${etiqueta}: agenda sin errores de JavaScript ${page.errores.join(' | ')}`);
 }
 
+// Teléfono de los clientes: solo el administrador lo ve, en cualquier sección
+const TEL = /899\s?123\s?4567|8991234567/;
+async function revisarTelefonos(page, usuario, esAdmin, etiqueta) {
+    await entrar(page, usuario);
+    const ev = await page.evaluate(async () => {
+        const d = await (await fetch('/Agenda/Eventos?start=2025-01-01T00:00:00&end=2031-01-01T00:00:00&canceladas=false')).json();
+        return d.find(x => (x.title || '').includes('Cliente Prueba'));
+    });
+    const id = ev.id, fecha = ev.start.substring(0, 10);
+    const leer = async ruta => { const r = await page.request.get(B + ruta); return { bien: r.ok(), texto: await r.text() }; };
+    const det = await leer(`/Contrataciones/Detalle/${id}`);
+    const cid = (det.texto.match(/\/Clientes\/Detalle\/(\d+)/) || [])[1];
+    ok(det.bien && !!cid, `${etiqueta}: abre la contratación ${id} y su cliente ${cid}`);
+
+    if (!esAdmin) {
+        // Guardar sin ver el teléfono no lo borra (el administrador lo comprueba después)
+        await page.goto(`${B}/Clientes/Editar/${cid}`);
+        await Promise.all([
+            page.waitForURL(u => /\/Clientes\/Detalle\//.test(new URL(u).pathname), { timeout: 15000 }),
+            page.click('main form.form-em button[type=submit]')
+        ]);
+        ok(true, `${etiqueta}: guarda los datos del cliente sin ver su teléfono`);
+        await page.goto(`${B}/Contrataciones/Editar/${id}`);
+        await Promise.all([
+            page.waitForURL(u => /\/Contrataciones\/Detalle\//.test(new URL(u).pathname), { timeout: 15000 }),
+            page.click('#formContratacion button[type=submit]')
+        ]);
+        ok(true, `${etiqueta}: guarda la contratación sin ver el teléfono`);
+    }
+
+    const rutas = ['/', '/Clientes', '/Clientes?q=899123', `/Clientes/Detalle/${cid}`, `/Clientes/Editar/${cid}`,
+        '/Contrataciones?vista=todas', '/Contrataciones?vista=todas&q=8991234567', `/Contrataciones/Detalle/${id}`,
+        `/Contrataciones/Editar/${id}`, '/Contrataciones/Crear', '/Contrataciones/Exportar',
+        '/Consultas/Responder?clave=proxima', '/Consultas/Responder?clave=clientes-deben', '/Consultas/Responder?clave=pendientes-confirmar',
+        '/Solicitudes', `/Agenda/Dia?fecha=${fecha}`];
+    const con = [];
+    for (const ruta of rutas) {
+        const { bien, texto } = await leer(ruta);
+        if (!bien) { ok(false, `${etiqueta}: ${ruta} no abrió`); continue; }
+        if (TEL.test(texto) || texto.includes('wa.me/')) con.push(ruta);
+    }
+    if (esAdmin) {
+        const deben = ['/Clientes', `/Clientes/Detalle/${cid}`, `/Contrataciones/Detalle/${id}`, '/Contrataciones/Exportar',
+            '/Consultas/Responder?clave=clientes-deben', `/Agenda/Dia?fecha=${fecha}`];
+        const faltan = deben.filter(r => !con.includes(r));
+        ok(faltan.length === 0, `${etiqueta}: ve el teléfono y el WhatsApp del cliente ${faltan.length ? '(falta en ' + faltan.join(', ') + ')' : 'en todas las secciones (y se conservó al editar)'}`);
+    } else {
+        ok(con.length === 0, `${etiqueta}: el teléfono del cliente no aparece en ninguna de ${rutas.length} secciones${con.length ? ' (sí aparece en ' + con.join(', ') + ')' : ''}`);
+    }
+    await page.goto(`${B}/Clientes/Detalle/${cid}`);
+    await page.screenshot({ path: `capturas/cliente-${nombreArchivo(etiqueta)}.png` });
+    ok(page.errores.length === 0, `${etiqueta}: sin errores de JavaScript ${page.errores.join(' | ')}`);
+}
+
 // Recorre la app como en el celular y revisa los ajustes de rendimiento
 async function recorrer(page, nombre) {
     await entrar(page, 'alain');
@@ -175,6 +229,8 @@ try {
     await parte('iPhone · Colaborador', navegadorWebkit, iphone, p => revisarAgenda(p, 'omar', false, 'iPhone · Colaborador'));
     await parte('iPhone · Integrante', navegadorWebkit, iphone, p => revisarAgenda(p, 'andy', false, 'iPhone · Integrante'));
     await parte('Android · Integrante', navegadorChromium, android, p => revisarAgenda(p, 'andy', false, 'Android · Integrante'));
+    await parte('Teléfonos · Colaborador', navegadorWebkit, iphone, p => revisarTelefonos(p, 'omar', false, 'iPhone · Colaborador'));
+    await parte('Teléfonos · Administrador', navegadorWebkit, iphone, p => revisarTelefonos(p, 'alain', true, 'iPhone · Administrador'));
     await parte('Recorrido iPhone (WebKit)', navegadorWebkit, iphone, p => recorrer(p, 'iPhone'));
     await parte('Recorrido Android (Chromium)', navegadorChromium, android, async p => {
         await recorrer(p, 'Android');

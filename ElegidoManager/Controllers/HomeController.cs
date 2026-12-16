@@ -38,6 +38,7 @@ namespace ElegidoManager.Controllers
                     Pagado = e.Contratacion.Pagos.Sum(p => p.Monto)
                 })
                 .ToListAsync();
+            if (!Catalogos.VeTelefonos(User)) proximos.ForEach(e => e.Telefono = string.Empty);
 
             var vm = new DashboardViewModel
             {

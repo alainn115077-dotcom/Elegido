@@ -47,11 +47,21 @@
                             <input asp-for="ClienteNombre" class="form-control" />
                             <span asp-validation-for="ClienteNombre" class="text-error"></span>
                         </div>
+                        @if (Catalogos.VeTelefonos(User))
+                        {
                         <div class="col-md-5">
                             <label asp-for="ClienteTelefono" class="form-label"></label>
                             <input asp-for="ClienteTelefono" class="form-control" inputmode="tel" data-formato-telefono maxlength="12" />
                             <span asp-validation-for="ClienteTelefono" class="text-error"></span>
                         </div>
+                        }
+                        else
+                        {
+                        <div class="col-md-5">
+                            <span class="form-label d-block">Teléfono</span>
+                            <p class="text-secundario small mb-0 pt-2"><i class="bi bi-lock"></i> Solo el administrador lo ve y lo cambia.</p>
+                        </div>
+                        }
                     </div>
                 }
                 else

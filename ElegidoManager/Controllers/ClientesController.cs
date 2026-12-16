@@ -18,7 +18,8 @@ namespace ElegidoManager.Controllers
             if (!string.IsNullOrWhiteSpace(q))
             {
                 var t = q.Trim().ToLower();
-                consulta = consulta.Where(c => c.NombreCompleto.ToLower().Contains(t) || (c.Telefono ?? "").Contains(t) || (c.Ciudad ?? "").ToLower().Contains(t));
+                var porTelefono = Catalogos.VeTelefonos(User); // solo el administrador busca por teléfono
+                consulta = consulta.Where(c => c.NombreCompleto.ToLower().Contains(t) || (porTelefono && (c.Telefono ?? "").Contains(t)) || (c.Ciudad ?? "").ToLower().Contains(t));
             }
 
             var lista = await consulta
@@ -36,6 +37,7 @@ namespace ElegidoManager.Controllers
                     UltimoEvento = c.Contrataciones.Where(x => x.Evento != null).Max(x => (DateTime?)x.Evento!.Inicio)
                 })
                 .ToListAsync();
+            if (!Catalogos.VeTelefonos(User)) lista.ForEach(c => c.Telefono = string.Empty);
 
             ViewBag.Q = q;
             return View(lista);
@@ -79,13 +81,15 @@ namespace ElegidoManager.Controllers
         public async Task<IActionResult> Editar(int id, Cliente cliente)
         {
             if (id != cliente.Id) return BadRequest();
-            await ValidarDuplicado(cliente);
+            var verTel = Catalogos.VeTelefonos(User);
+            if (verTel) await ValidarDuplicado(cliente);
+            else ModelState.Remove(nameof(cliente.Telefono)); // el colaborador no ve ni cambia el teléfono
             if (!ModelState.IsValid) return View("Form", cliente);
 
             var actual = await _db.Clientes.FindAsync(id);
             if (actual == null) return NotFound();
             actual.NombreCompleto = cliente.NombreCompleto.Trim();
-            actual.Telefono = Formato.Telefono(cliente.Telefono);
+            if (verTel) actual.Telefono = Formato.Telefono(cliente.Telefono);
             actual.Ciudad = cliente.Ciudad?.Trim();
             actual.Correo = cliente.Correo?.Trim();
             actual.Notas = cliente.Notas;

@@ -39,7 +39,7 @@ else
                     <span class="@(s.Direccion == null ? "texto-pendiente" : "")"><i class="bi bi-geo-alt"></i> @(s.Direccion ?? "Lugar por confirmar")</span>
                 </div>
                 <div class="solicitud-acciones">
-                    <a href="https://wa.me/@Formato.SoloDigitos(s.Telefono)" target="_blank" rel="noopener" class="btn btn-ghost"><i class="bi bi-whatsapp text-wa"></i> Escribirle</a>
+                    @if (Catalogos.VeTelefonos(User)) { <a href="https://wa.me/@Formato.SoloDigitos(s.Telefono)" target="_blank" rel="noopener" class="btn btn-ghost"><i class="bi bi-whatsapp text-wa"></i> Escribirle</a> }
                     @if (s.Estado == EstadoSolicitud.Nueva)
                     {
                         <form asp-action="Rechazar" asp-route-id="@s.Id" method="post" data-confirmar="¿Rechazar la solicitud de @(s.Nombre)?">

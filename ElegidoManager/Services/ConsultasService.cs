@@ -58,6 +58,9 @@ namespace ElegidoManager.Services
         private readonly AgendaService _agenda;
         private IUrlHelper _url = null!;
 
+        /// <summary>Si es falso (colaboradores), las respuestas no llevan teléfonos ni botones de WhatsApp a clientes.</summary>
+        public bool VerTelefonos { get; set; } = true;
+
         public ConsultasService(AppDbContext db, IOptions<GrupoSettings> grupo, AgendaService agenda)
         {
             _db = db;
@@ -237,7 +240,7 @@ namespace ElegidoManager.Services
             r.Datos.Add(new("Precio", e.Precio.ToString("C0", Mx)));
             r.Datos.Add(new("Saldo", e.Saldo.ToString("C0", Mx), e.Saldo > 0 ? "text-amarillo" : "text-verde"));
             r.Acciones.Add(new("Ver contratación", _url.Action("Detalle", "Contrataciones", new { id = e.ContratacionId })!, "bi-box-arrow-up-right", true));
-            r.Acciones.Add(new("WhatsApp al cliente", WhatsApp.Enlace(e.Telefono), "bi-whatsapp"));
+            if (VerTelefonos) r.Acciones.Add(new("WhatsApp al cliente", WhatsApp.Enlace(e.Telefono), "bi-whatsapp"));
             return r;
         }
 
@@ -573,7 +576,7 @@ namespace ElegidoManager.Services
 
             r.Tono = "alerta";
             r.Titulo = $"{porCliente.Count} cliente(s) con saldo pendiente";
-            r.Parrafos.Add("Puedes enviarles un recordatorio por WhatsApp con un solo toque:");
+            r.Parrafos.Add(VerTelefonos ? "Puedes enviarles un recordatorio por WhatsApp con un solo toque:" : "Estos clientes tienen saldo pendiente:");
             r.Items = porCliente.Select(x =>
             {
                 var nombre = x.Cliente.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? x.Cliente;
@@ -582,10 +585,10 @@ namespace ElegidoManager.Services
                 return new ItemConsulta
                 {
                     Titulo = x.Cliente,
-                    Subtitulo = $"{x.Eventos} contratación(es) · {Formato.Telefono(x.Telefono)}",
+                    Subtitulo = VerTelefonos ? $"{x.Eventos} contratación(es) · {Formato.Telefono(x.Telefono)}" : $"{x.Eventos} contratación(es)",
                     Monto = x.Saldo.ToString("C0", Mx),
                     Url = _url.Action("Detalle", "Contrataciones", new { id = x.PrimerId }),
-                    WhatsApp = WhatsApp.Enlace(x.Telefono, msg)
+                    WhatsApp = VerTelefonos ? WhatsApp.Enlace(x.Telefono, msg) : null
                 };
             }).ToList();
             return r;
@@ -712,7 +715,7 @@ namespace ElegidoManager.Services
             {
                 var item = ItemEvento(e);
                 var nombre = e.Cliente.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? e.Cliente;
-                item.WhatsApp = WhatsApp.Enlace(e.Telefono,
+                if (VerTelefonos) item.WhatsApp = WhatsApp.Enlace(e.Telefono,
                     $"Hola {nombre}, le saluda {_grupo.Nombre}. Queremos confirmar su evento del {e.Inicio.ToString("dddd d 'de' MMMM", Mx)} " +
                     $"de {Hora(e.Inicio)} a {Hora(e.Fin)}. ¿Seguimos en pie? ¡Gracias!");
                 return item;
